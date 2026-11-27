@@ -1,0 +1,27 @@
+from playwright.sync_api import sync_playwright
+B='http://localhost:3222';r=[]
+def ok(n,c,d=''):print('PASS' if c else 'FAIL',n,d)
+with sync_playwright() as p:
+    br=p.chromium.launch();pg=br.new_page(viewport={'width':1280,'height':900});errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
+    pg.goto(B);pg.fill('#ae','t@x.com');pg.fill('#ap','longpassword1');pg.click('#af button[type=submit]');pg.wait_for_selector('h1')
+    ok('plan shows PREMIUM','PREMIUM' in pg.locator('.foot').inner_text())
+    pg.click('.side [data-a=go][data-v=insights]');pg.wait_for_timeout(300);ok('insights open for pro',pg.locator('text=Pro feature').count()==0)
+    pg.click('.side [data-a=go][data-v=journal]');pg.wait_for_selector('text=No entries yet');ok('journal empty state',True)
+    pg.click('button.btn.pri:has-text("Entry")');pg.fill('#jt','First day');pg.fill('#jb','Felt productive. Ran 5km.');pg.select_option('#jm','4');pg.click('#jok');pg.wait_for_selector('text=First day');ok('journal create',True)
+    pg.click('button.btn.pri:has-text("Entry")');pg.fill('#jb','Quiet evening reading');pg.click('#jok');pg.wait_for_timeout(300)
+    pg.fill('#jq','5km');pg.wait_for_timeout(200);ok('journal search filters',pg.locator('#jl .row').count()==1)
+    pg.fill('#jq','zzz');ok('journal no-match state','No entries match' in pg.locator('#jl').inner_text())
+    pg.fill('#jq','');pg.click('[data-a=jedit]>> nth=0');pg.fill('#jb','Edited text');pg.click('#jok');pg.wait_for_timeout(300);ok('journal edit','Edited text' in pg.locator('#main').inner_text())
+    pg.reload();pg.wait_for_selector('h1');pg.click('.side [data-a=go][data-v=journal]');pg.wait_for_selector('#jl');ok('journal persists',pg.locator('#jl .row').count()==2)
+    pg.once('dialog',lambda d:d.accept());pg.click('[data-a=jdel]>> nth=0');pg.wait_for_timeout(300)
+    if pg.locator('dialog[open] #ok').count():pg.click('dialog[open] #ok');pg.wait_for_timeout(300)
+    ok('journal delete',pg.locator('#jl .row').count()==1)
+    pg.click('.side [data-a=go][data-v=goals]')
+    for i in range(2):
+        pg.click('button.btn.pri:has-text("Goal")');pg.fill('#f0',f'X{i}');pg.fill('#f1','10');pg.click('#ok');pg.wait_for_timeout(150)
+    pg.wait_for_timeout(1500);pg.reload();pg.wait_for_selector('h1');pg.click('.side [data-a=go][data-v=goals]');pg.wait_for_timeout(300);ok('unlimited goals persisted (5)',pg.locator('.gc').count()==5)
+    pg.click('.side [data-a=go][data-v=routines]');pg.wait_for_timeout(200);pg.click('[data-a=ptpl][data-v=Workout]');pg.wait_for_timeout(300);ok('premium template added','Workout' in pg.locator('#main').inner_text())
+    pg.click('.side [data-a=go][data-v=insights]');pg.wait_for_timeout(300);pg.screenshot(path='/tmp/d_ins.png')
+    pg.click('.side [data-a=go][data-v=plans]');pg.wait_for_timeout(500);pg.screenshot(path='/tmp/d_plans.png')
+    ok('no page errors',not errs,str(errs))
+    br.close()
