@@ -2,7 +2,7 @@
 'use strict';
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const {DatabaseSync}=require('node:sqlite');
-const A=require('./lib/analytics'),mail=require('./lib/mail'),X=require('./lib/exports'),REM=require('./lib/reminders');
+const A=require('./analytics'),mail=require('./mail'),X=require('./exports'),REM=require('./reminders');
 const PORT=+process.env.PORT||3000,DB=process.env.DB_PATH||'dailyflow.db';
 const SECURE=process.env.NODE_ENV==='production';
 const STRIPE_KEY=process.env.STRIPE_SECRET_KEY,STRIPE_WH=process.env.STRIPE_WEBHOOK_SECRET,APP_URL=process.env.APP_URL||`http://localhost:${PORT}`;
@@ -192,7 +192,7 @@ http.createServer(async(req,res)=>{try{const url=new URL(req.url,'http://x'),p=u
   if(out&&out.raw){res.writeHead(200,{'Content-Type':out.type,'Content-Disposition':`attachment; filename="${out.filename}"`,'Cache-Control':'no-store',...SEC});return res.end(out.raw)}
   return send(res,200,out)}
  if(req.method!=='GET')throw new HttpError(405,'Method not allowed');
- const f=path.join(__dirname,'public',p==='/'?'index.html':path.normalize(p).replace(/^(\.\.[\/\\])+/,''));if(!f.startsWith(path.join(__dirname,'public'))||!fs.existsSync(f)||fs.statSync(f).isDirectory()){res.writeHead(404,SEC);return res.end('Not found')}
+ const f=(p==='/'||p==='/index.html')?path.join(__dirname,'index.html'):null;if(!f||!fs.existsSync(f)){res.writeHead(404,SEC);return res.end('Not found')}
  res.writeHead(200,{'Content-Type':MIME[path.extname(f)]||'application/octet-stream',...SEC});fs.createReadStream(f).pipe(res)}
 catch(e){if(e instanceof HttpError)return send(res,e.s,{error:e.message,code:e.code});console.error(e);send(res,500,{error:'Something went wrong.',code:'server_error'})}}).listen(PORT,()=>console.log(`DailyFlow on ${APP_URL}${billingReady()?'':'  (payments NOT configured: set STRIPE_* env vars)'}`));
 setInterval(()=>{run('DELETE FROM sessions WHERE expires<?',now());run('DELETE FROM tokens WHERE expires<?',now())},36e5).unref();
